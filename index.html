@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TSM POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background-color: var(--tg-theme-bg-color, #f3f4f6);
+            color: var(--tg-theme-text-color, #1f2937);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            padding-bottom: 70px; /* ទុកកន្លែងសម្រាប់ Bottom Nav */
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* កំណត់ពណ៌ Theme របស់ Telegram អោយប៊ូតុង */
+        .tg-button {
+            background-color: var(--tg-theme-button-color, #3b82f6);
+            color: var(--tg-theme-button-text-color, #ffffff);
+        }
+        
+        /* លាក់ Scrollbar សម្រាប់ Category */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-white shadow-sm p-4 sticky top-0 z-10 flex justify-between items-center mb-4 border-b border-gray-200">
+        <div>
+            <h1 class="text-xl font-bold text-gray-800">TSM POS</h1>
+            <p class="text-xs text-gray-500" id="userName">កំពុងដំណើរការ...</p>
+        </div>
+        <div id="cartBadge" class="hidden bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+            0
+        </div>
+    </div>
+
+    <div id="tab-dashboard" class="tab-content active px-4">
+        
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-blue-500">
+                <p class="text-xs text-gray-500 font-semibold mb-1">ចំណូលថ្ងៃនេះ</p>
+                <h3 class="text-xl font-bold text-gray-800">$0.00</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-green-500">
+                <p class="text-xs text-gray-500 font-semibold mb-1">ចំនួនលក់</p>
+                <h3 class="text-xl font-bold text-gray-800">0</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-yellow-500">
+                <p class="text-xs text-gray-500 font-semibold mb-1">ជំពាក់សរុប</p>
+                <h3 class="text-xl font-bold text-gray-800">$0.00</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-red-500">
+                <p class="text-xs text-gray-500 font-semibold mb-1">ស្ថានភាពស្តុក</p>
+                <h3 class="text-xl font-bold text-gray-800 text-green-500">ធម្មតា</h3>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6">
+            <h3 class="font-bold text-gray-800 mb-4 text-sm">ចំណូលប្រចាំសប្តាហ៍</h3>
+            <canvas id="salesChart" height="200"></canvas>
+        </div>
+    </div>
+
+
+    <div id="tab-sell" class="tab-content px-4">
+        
+        <div class="mb-4 relative">
+            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+            <input id="searchInput" type="text" placeholder="ស្វែងរកទំនិញ (ឈ្មោះ ឬ ID)..." class="w-full bg-white border border-gray-200 rounded-lg py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 shadow-sm">
+        </div>
+
+        <div class="flex space-x-2 overflow-x-auto pb-4 mb-2 no-scrollbar" id="categoryFilter">
+            <button onclick="filterCategory('all')" class="bg-blue-500 text-white px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors">ទាំងអស់</button>
+            <button onclick="filterCategory('ទូទៅ')" class="bg-gray-200 text-gray-700 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors">ទូទៅ</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3" id="productList">
+            <p class="text-gray-500 text-center col-span-2 text-xs py-4">កំពុងទាញយកទិន្នន័យស្តុក...</p>
+        </div>
+
+    </div>
+
+    <div class="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 flex justify-around py-2 z-20 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+        <button onclick="switchTab('dashboard')" id="btn-nav-dashboard" class="flex flex-col items-center p-2 text-blue-600 w-full transition-colors">
+            <i class="fas fa-chart-pie text-xl mb-1"></i>
+            <span class="text-[10px] font-semibold">Dashboard</span>
+        </button>
+        <button onclick="switchTab('sell')" id="btn-nav-sell" class="flex flex-col items-center p-2 text-gray-400 w-full transition-colors">
+            <i class="fas fa-store text-xl mb-1"></i>
+            <span class="text-[10px] font-semibold">លក់ទំនិញ</span>
+        </button>
+    </div>
+
+    <script>
+        // 1. Initialize Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            document.getElementById('userName').innerText = `សួស្តី ${tg.initDataUnsafe.user.first_name}`;
+        }
+
+        // 2. Tab Switching Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            
+            document.getElementById('btn-nav-dashboard').classList.replace(tabId === 'dashboard' ? 'text-gray-400' : 'text-blue-600', tabId === 'dashboard' ? 'text-blue-600' : 'text-gray-400');
+            document.getElementById('btn-nav-sell').classList.replace(tabId === 'sell' ? 'text-gray-400' : 'text-blue-600', tabId === 'sell' ? 'text-blue-600' : 'text-gray-400');
+
+            if(tabId === 'sell' && cart.length > 0) {
+                tg.MainButton.show();
+            } else {
+                tg.MainButton.hide();
+            }
+        }
+
+        // 3. Setup Dashboard Chart (Mock data for visual)
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍', 'អាទិត្យ'],
+                datasets: [{
+                    label: 'ចំណូល ($)',
+                    data: [120, 190, 150, 250, 400, 350, 500],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { display: false } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 4. Products & Cart Logic (DYNAMIC DATA FETCH)
+        let allProducts = [];
+        let cart = [];
+
+        // ទាញទិន្នន័យពិតពី Python Backend (API)
+        async function fetchProducts() {
+            try {
+                // Fetch to the endpoint we created in aiogram/aiohttp
+                const response = await fetch('/api/products');
+                if (!response.ok) throw new Error("Network response was not ok");
+                
+                allProducts = await response.json();
+                renderProducts(allProducts);
+                generateCategoryButtons(allProducts);
+
+            } catch (error) {
+                console.error("មិនអាចទាញទិន្នន័យស្តុកបានទេ:", error);
+                document.getElementById('productList').innerHTML = `
+                    <div class="col-span-2 text-center py-6 bg-red-50 rounded-xl border border-red-100">
+                        <i class="fas fa-exclamation-triangle text-red-400 text-3xl mb-2"></i>
+                        <p class="text-red-500 text-sm font-semibold">បរាជ័យក្នុងការភ្ជាប់ទៅកាន់ Server។</p>
+                        <p class="text-gray-500 text-xs mt-1">សូមប្រាកដថា Web Server កំពុងដំណើរការ។</p>
+                    </div>
+                `;
+            }
+        }
+
+        // បង្ហាញទំនិញនៅលើអេក្រង់ (UI Render)
+        function renderProducts(productsToRender) {
+            const productList = document.getElementById('productList');
+            productList.innerHTML = ''; 
+            
+            if(productsToRender.length === 0) {
+                productList.innerHTML = `
+                    <div class="col-span-2 text-center py-6">
+                        <p class="text-gray-400 text-sm">មិនមានទំនិញក្នុងស្តុក ឬរកមិនឃើញ។</p>
+                    </div>`;
+                return;
+            }
+
+            productsToRender.forEach(p => {
+                productList.innerHTML += `
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col transition transform active:scale-95">
+                        <img src="${p.img || 'https://via.placeholder.com/150?text=TSM'}" alt="${p.name}" class="w-full h-24 object-cover bg-gray-50">
+                        <div class="p-3 flex-grow flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-semibold text-gray-800 text-xs line-clamp-2 mb-1">${p.name}</h3>
+                                <p class="text-gray-400 text-[10px] mb-1">ID: ${p.id}</p>
+                                <p class="text-red-500 font-bold text-sm mb-1">$${p.price.toFixed(2)}</p>
+                                <p class="text-[10px] ${p.stock <= 5 ? 'text-red-500' : 'text-green-600'} font-medium mb-2">
+                                    <i class="fas fa-box"></i> សល់: ${p.stock}
+                                </p>
+                            </div>
+                            <button onclick="addToCart('${p.id}', '${p.name.replace(/'/g, "\\'")}', ${p.price}, ${p.stock})" class="tg-button w-full text-xs font-medium py-1.5 rounded-md transition-colors flex justify-center items-center gap-1">
+                                <i class="fas fa-plus"></i> ថែម
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Generate Categories Dynamic from Data
+        function generateCategoryButtons(products) {
+            const categories = [...new Set(products.map(p => p.cat))].filter(c => c);
+            const catContainer = document.getElementById('categoryFilter');
+            
+            // Reset to default "All" button
+            catContainer.innerHTML = `<button onclick="filterCategory('all', this)" class="cat-btn bg-blue-500 text-white px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors">ទាំងអស់</button>`;
+            
+            categories.forEach(cat => {
+                catContainer.innerHTML += `<button onclick="filterCategory('${cat}', this)" class="cat-btn bg-gray-200 text-gray-700 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors">${cat}</button>`;
+            });
+        }
+
+        // Logic ស្វែងរក (Search)
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const filtered = allProducts.filter(p => 
+                p.name.toLowerCase().includes(searchTerm) || 
+                p.id.toString().toLowerCase().includes(searchTerm)
+            );
+            renderProducts(filtered);
+        });
+
+        // Logic ចម្រោះតាមប្រភេទ (Category Filter)
+        window.filterCategory = function(catName, btnElement) {
+            // Update button styles
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+            });
+            btnElement.classList.remove('bg-gray-200', 'text-gray-700');
+            btnElement.classList.add('bg-blue-500', 'text-white');
+
+            // Filter data
+            if(catName === 'all') {
+                renderProducts(allProducts);
+            } else {
+                const filtered = allProducts.filter(p => p.cat === catName);
+                renderProducts(filtered);
+            }
+        };
+
+        // Add to Cart
+        window.addToCart = function(id, name, price, stock) {
+            const existingItem = cart.find(i => i.id === id);
+            
+            if (existingItem) {
+                if (existingItem.qty >= stock) {
+                    tg.showAlert(`ស្តុកមិនគ្រប់គ្រាន់ទេ! មានត្រឹមតែ ${stock} ប៉ុណ្ណោះ។`);
+                    return;
+                }
+                existingItem.qty += 1;
+            } else {
+                if(stock <= 0) {
+                    tg.showAlert('ទំនិញនេះអស់ពីស្តុកហើយ!');
+                    return;
+                }
+                cart.push({ id, name, price, qty: 1 });
+            }
+            updateCartUI();
+            
+            // Haptic Feedback for better UX
+            if(tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+        };
+
+        function updateCartUI() {
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            const badge = document.getElementById('cartBadge');
+            
+            if(totalQty > 0) {
+                badge.innerText = totalQty;
+                badge.classList.remove('hidden');
+                
+                const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                tg.MainButton.text = `ឆែកបុង (Checkout) - $${totalPrice.toFixed(2)}`;
+                tg.MainButton.color = tg.themeParams.button_color || '#3b82f6';
+                
+                if(document.getElementById('tab-sell').classList.contains('active')) {
+                    tg.MainButton.show();
+                }
+            } else {
+                badge.classList.add('hidden');
+                tg.MainButton.hide();
+            }
+        }
+
+        // 5. Checkout Event -> Send Data to Python Bot
+        Telegram.WebApp.onEvent('mainButtonClicked', function() {
+            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            
+            const data = {
+                action: 'checkout',
+                items: cart,
+                total: totalPrice
+            };
+            
+            tg.showConfirm(`តើអ្នកពិតជាចង់កាត់លក់ទំនិញសរុប $${totalPrice.toFixed(2)} មែនទេ?`, function(confirmed) {
+                if(confirmed) {
+                    // Send data back to Telegram Bot (caught by @dp.message(F.web_app_data))
+                    tg.sendData(JSON.stringify(data)); 
+                }
+            });
+        });
+
+        // Initialize App
+        fetchProducts();
+
+    </script>
+</body>
+</html>
