@@ -157,8 +157,29 @@
         // ទាញទិន្នន័យពិតពី Python Backend (API)
         async function fetchProducts() {
             try {
-                // Fetch to the endpoint we created in aiogram/aiohttp
-                const response = await fetch('/api/products');
+                // យក Link API ពី Query Parameter (?api=...) ដែល Bot បោះអោយ
+                const urlParams = new URLSearchParams(window.location.search);
+                let apiUrl = urlParams.get('api');
+                
+                // បើអត់មាន API ភ្ជាប់មកទេ ប្រើ Localhost
+                if (!apiUrl) {
+                    apiUrl = 'http://localhost:8080';
+                }
+
+                // កាត់សញ្ញា '/' ខាងចុងចេញបើមាន
+                if(apiUrl.endsWith('/')) {
+                    apiUrl = apiUrl.slice(0, -1);
+                }
+
+                // Fetch ទៅកាន់ Endpoint ពិតប្រាកដ
+                const response = await fetch(`${apiUrl}/api/products`, {
+                    method: 'GET',
+                    headers: {
+                        'ngrok-skip-browser-warning': 'true', // រំលង Warning របស់ Ngrok
+                        'Content-Type': 'application/json'
+                    }
+                });
+
                 if (!response.ok) throw new Error("Network response was not ok");
                 
                 allProducts = await response.json();
@@ -171,7 +192,7 @@
                     <div class="col-span-2 text-center py-6 bg-red-50 rounded-xl border border-red-100">
                         <i class="fas fa-exclamation-triangle text-red-400 text-3xl mb-2"></i>
                         <p class="text-red-500 text-sm font-semibold">បរាជ័យក្នុងការភ្ជាប់ទៅកាន់ Server។</p>
-                        <p class="text-gray-500 text-xs mt-1">សូមប្រាកដថា Web Server កំពុងដំណើរការ។</p>
+                        <p class="text-gray-500 text-xs mt-1">សូមប្រាកដថា Bot កំពុងដំណើរការ និងបើក Ngrok ត្រឹមត្រូវ។</p>
                     </div>
                 `;
             }
